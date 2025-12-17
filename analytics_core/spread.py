@@ -1,17 +1,18 @@
 import pandas as pd
 import numpy as np
 
-
 def compute_spread(pair: pd.DataFrame, hedge_ratio: pd.Series):
-    aligned = pair.loc[hedge_ratio.index]
-    return aligned["y"] - hedge_ratio * aligned["x"]
+    """Calculates the spread: y - (beta * x)"""
+    common_idx = pair.index.intersection(hedge_ratio.index)
+    aligned_pair = pair.loc[common_idx]
+    aligned_hedge = hedge_ratio.loc[common_idx]
+    
+    return aligned_pair["y"] - (aligned_hedge * aligned_pair["x"])
 
-
-def zscore(series: pd.Series, window: int = 100, min_std: float = 1e-6):
-    mean = series.rolling(window).mean()
-    std = series.rolling(window).std()
-
-    std = std.replace(0, np.nan)
+def zscore(series: pd.Series, window: int = 100):
+    """Standardizes the spread into a Z-Score"""
+    mean = series.rolling(window=window).mean()
+    std = series.rolling(window=window).std()
+    
     z = (series - mean) / std
-
-    return z.fillna(0.0)
+    return z.replace([np.inf, -np.inf], np.nan).fillna(0.0)

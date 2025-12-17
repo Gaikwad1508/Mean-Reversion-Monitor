@@ -11,22 +11,23 @@ def resample_ticks(ticks, timeframe: str):
         return pd.DataFrame()
 
     freq = _FREQ_MAP[timeframe]
-
     df = pd.DataFrame(ticks)
     df["ts"] = pd.to_datetime(df["ts"])
     df = df.set_index("ts")
 
+    # Group by symbol and resample to the requested frequency
     bars = (
         df.groupby("symbol")
-          .resample(freq)
-          .agg(
-              price=("price", "last"),
-              volume=("size", "sum"),
-          )
-          .reset_index()
+        .resample(freq)
+        .agg(
+            price=("price", "last"),
+            volume=("size", "sum"),
+        )
     )
 
-    # keep only rows where price exists
-    bars = bars[bars["price"].notna()]
+    # Use forward fill to handle seconds with no trades for one symbol
+    # This prevents 'inner join' from dropping rows later
+    bars["price"] = bars.groupby(level=0)["price"].ffill()
+    bars["volume"] = bars["volume"].fillna(0)
 
-    return bars
+    return bars.reset_index()
